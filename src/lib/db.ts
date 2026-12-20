@@ -13,6 +13,7 @@ import type {
   DashboardStats,
   GameDealRow,
   GenreSummary,
+  GroupedGameDeal,
   MediaEntity,
   MediaType,
   NetworkSummary,
@@ -958,6 +959,51 @@ export function getTopDeals(limit = 40): GameDealRow[] {
   );
 }
 
+export function getUniqueTopDeals(limit = 60): GroupedGameDeal[] {
+  const db = getDb();
+  const rows = plainRows<GameDealRow>(
+    db
+      .prepare(`
+        SELECT * FROM game_deals
+        ORDER BY sale_price ASC, deal_rating DESC, savings_pct DESC
+      `)
+      .all()
+  );
+
+  const grouped = new Map<string, GroupedGameDeal>();
+  for (const row of rows) {
+    const existing = grouped.get(row.game_slug);
+    if (existing) {
+      existing.store_count += 1;
+      if (row.steam_app_id && !existing.steam_app_id) {
+        existing.steam_app_id = row.steam_app_id;
+      }
+      if (row.entity_id && !existing.entity_id) {
+        existing.entity_id = row.entity_id;
+      }
+    } else {
+      grouped.set(row.game_slug, { ...row, store_count: 1 });
+    }
+  }
+
+  return Array.from(grouped.values())
+    .sort((a, b) => b.deal_rating - a.deal_rating || b.savings_pct - a.savings_pct || a.sale_price - b.sale_price)
+    .slice(0, limit);
+}
+
+export function getDealsBySlug(gameSlug: string): GameDealRow[] {
+  const db = getDb();
+  return plainRows<GameDealRow>(
+    db
+      .prepare(`
+        SELECT * FROM game_deals
+        WHERE game_slug = ?
+        ORDER BY sale_price ASC, savings_pct DESC, deal_rating DESC
+      `)
+      .all(gameSlug)
+  );
+}
+
 export function getDealsForGame(steamAppId: number | null, limit = 10): GameDealRow[] {
   if (!steamAppId) return [];
   const db = getDb();
@@ -1431,6 +1477,7 @@ export function getSitemapEntries(): {
   networks: Array<{ slug: string }>;
   codeGames: Array<{ game_slug: string; last_verified_at: string }>;
   episodes: Array<{ show_slug: string; season: number; episode: number; updated_at: string }>;
+  deals: Array<{ game_slug: string; checked_at: string }>;
 } {
   const db = getDb();
   const articles = plainRows<{ slug: string; verified_at: string }>(
@@ -1476,5 +1523,16 @@ export function getSitemapEntries(): {
       .all()
   );
 
-  return { articles, games, shows, genres, networks, codeGames, episodes };
+  const deals = plainRows<{ game_slug: string; checked_at: string }>(
+    db
+      .prepare(`
+        SELECT game_slug, MAX(checked_at) AS checked_at
+        FROM game_deals
+        GROUP BY game_slug
+        ORDER BY MAX(deal_rating) DESC
+      `)
+      .all()
+  );
+
+  return { articles, games, shows, genres, networks, codeGames, episodes, deals };
 }

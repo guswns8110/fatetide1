@@ -21,9 +21,15 @@ interface CheapSharkDeal {
 }
 
 const HEADERS = {
-  'User-Agent': 'DropPulse/1.0 (https://github.com/droppulse-hub)',
+  'User-Agent': 'FateTide/1.0 (https://fatetide.fun)',
   Accept: 'application/json',
 };
+
+function buildCheapSharkDealUrl(rawDealId: string): string {
+  const trimmed = rawDealId.trim();
+  const safeDealId = /%[0-9A-Fa-f]{2}/.test(trimmed) ? trimmed : encodeURIComponent(trimmed);
+  return `https://www.cheapshark.com/redirect?dealID=${safeDealId}`;
+}
 
 export async function syncCheapSharkDeals(): Promise<{ fetched: number; synced: number }> {
   const storeRes = await fetch('https://www.cheapshark.com/api/1.0/stores', {
@@ -40,7 +46,7 @@ export async function syncCheapSharkDeals(): Promise<{ fetched: number; synced: 
   }
 
   const dealsRes = await fetch(
-    'https://www.cheapshark.com/api/1.0/deals?pageSize=40&sortBy=Deal%20Rating&onSale=1',
+    'https://www.cheapshark.com/api/1.0/deals?pageSize=60&sortBy=Deal%20Rating&onSale=1',
     {
       headers: HEADERS,
       cache: 'no-store',
@@ -72,8 +78,8 @@ export async function syncCheapSharkDeals(): Promise<{ fetched: number; synced: 
 
     if (!Number.isFinite(salePrice) || !Number.isFinite(normalPrice)) continue;
 
-    // Commercial compliance: keep CheapShark's official redirect URL intact.
-    const dealUrl = `https://www.cheapshark.com/redirect?dealID=${encodeURIComponent(deal.dealID)}`;
+    // Commercial compliance: keep CheapShark's official redirect URL intact without double-encoding.
+    const dealUrl = buildCheapSharkDealUrl(deal.dealID);
 
     upsertGameDeal({
       deal_id: deal.dealID,

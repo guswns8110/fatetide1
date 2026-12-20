@@ -39,7 +39,8 @@ export default async function AdminPage({ searchParams }: AdminPageProps) {
     sitemapEntries.genres.length +
     sitemapEntries.networks.length +
     sitemapEntries.codeGames.length +
-    sitemapEntries.episodes.length;
+    sitemapEntries.episodes.length +
+    sitemapEntries.deals.length;
 
   const articles = getRecentAllArticles(30).map((a) => ({
     id: a.id,

@@ -24,7 +24,7 @@ import {
   getFeaturedEditorials,
   getGames,
   getLatestArticles,
-  getTopDeals,
+  getUniqueTopDeals,
   getUpcomingEvents,
 } from '@/lib/db';
 import { formatNumber, formatPrice, formatUtcDate, safeJsonParse } from '@/lib/slug';
@@ -42,7 +42,7 @@ export default function HomePage() {
   const featuredEditorials = getFeaturedEditorials(3);
   const articles = getLatestArticles(9);
   const events = getUpcomingEvents(8);
-  const deals = getTopDeals(6);
+  const deals = getUniqueTopDeals(6);
   const topGames = getGames(6);
   const activeCodes = getAllActiveRedeemCodes(6);
   const topGenres = getAllGenres().slice(0, 10);
@@ -388,9 +388,16 @@ export default function HomePage() {
                     -{Math.round(deal.savings_pct)}%
                   </span>
                   <div className="min-w-0">
-                    <p className="truncate text-sm font-semibold text-white">{deal.game_title}</p>
+                    <Link
+                      href={`/deals/${deal.game_slug}`}
+                      className="block truncate text-sm font-semibold text-white hover:text-pulse-emerald transition-colors"
+                    >
+                      {deal.game_title}
+                    </Link>
                     <p className="text-[11px] text-slate-400">
-                      {deal.store_name} · Deal rating {deal.deal_rating.toFixed(1)}/10
+                      {deal.store_name}
+                      {deal.store_count > 1 ? ` · ${deal.store_count} stores` : ''} · Deal rating{' '}
+                      {deal.deal_rating.toFixed(1)}/10
                     </p>
                   </div>
                 </div>

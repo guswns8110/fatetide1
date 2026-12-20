@@ -141,6 +141,10 @@ export interface GameDealRow {
   checked_at: string;
 }
 
+export interface GroupedGameDeal extends GameDealRow {
+  store_count: number;
+}
+
 export interface RedeemCodeRow {
   id: number;
   entity_id: number | null;

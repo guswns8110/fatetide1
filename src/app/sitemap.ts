@@ -7,7 +7,7 @@ export const dynamic = 'force-dynamic';
 export default function sitemap(): MetadataRoute.Sitemap {
   const siteUrl = getSiteUrl();
   const now = new Date();
-  const { articles, games, shows, genres, networks, codeGames, episodes } = getSitemapEntries();
+  const { articles, games, shows, genres, networks, codeGames, episodes, deals } = getSitemapEntries();
 
   const staticRoutes: MetadataRoute.Sitemap = [
     { url: `${siteUrl}/`, lastModified: now, changeFrequency: 'hourly', priority: 1.0 },
@@ -69,6 +69,13 @@ export default function sitemap(): MetadataRoute.Sitemap {
     priority: 0.7,
   }));
 
+  const dealRoutes: MetadataRoute.Sitemap = deals.map((d) => ({
+    url: `${siteUrl}/deals/${d.game_slug}`,
+    lastModified: new Date(d.checked_at || now),
+    changeFrequency: 'daily',
+    priority: 0.75,
+  }));
+
   return [
     ...staticRoutes,
     ...articleRoutes,
@@ -78,5 +85,6 @@ export default function sitemap(): MetadataRoute.Sitemap {
     ...gameRoutes,
     ...showRoutes,
     ...episodeRoutes,
+    ...dealRoutes,
   ];
 }

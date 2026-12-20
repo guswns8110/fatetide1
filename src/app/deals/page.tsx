@@ -1,18 +1,21 @@
 import type { Metadata } from 'next';
 import { Tag } from 'lucide-react';
 import { DealsExplorer } from '@/components/DealsExplorer';
-import { getTopDeals } from '@/lib/db';
+import { getUniqueTopDeals } from '@/lib/db';
 
 export const dynamic = 'force-dynamic';
 
 export const metadata: Metadata = {
   title: 'Best PC Game Deals Today — Live Steam & Store Discounts',
   description:
-    'Search and filter top-rated PC game discounts across Steam, GOG, Epic, Fanatical, and more using live CheapShark pricing data.',
+    'Search, compare, and filter top-rated PC game discounts across Steam, GOG, Epic, Fanatical, GameBillet, and more using live CheapShark pricing data.',
+  alternates: {
+    canonical: '/deals',
+  },
 };
 
 export default function DealsPage() {
-  const deals = getTopDeals(80);
+  const deals = getUniqueTopDeals(80);
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 space-y-8">
@@ -23,8 +26,8 @@ export default function DealsPage() {
         </div>
         <h1 className="text-3xl font-extrabold text-white">Today&apos;s Best PC Game Deals</h1>
         <p className="max-w-2xl text-sm text-slate-400">
-          Filter active discounts by minimum percentage off, max budget, or deal rating. Store
-          buttons route through CheapShark&apos;s verified redirect links.
+          Click any game to compare all active store offers, official Steam info, and screenshots —
+          or jump straight to the lowest-priced verified store deal.
         </p>
       </div>
 
