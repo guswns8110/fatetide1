@@ -66,6 +66,30 @@ export const metadata: Metadata = {
     shortcut: '/icon.svg',
     apple: [{ url: '/apple-icon', sizes: '180x180', type: 'image/png' }],
   },
+  alternates: {
+    types: {
+      'application/rss+xml': `${siteUrl}/feed.xml`,
+    },
+  },
+};
+
+const SITE_JSON_LD = {
+  '@context': 'https://schema.org',
+  '@graph': [
+    {
+      '@type': 'Organization',
+      name: 'FateTide',
+      url: siteUrl,
+      logo: `${siteUrl}/icon`,
+    },
+    {
+      '@type': 'WebSite',
+      name: 'FateTide',
+      alternateName: 'fatetide.fun',
+      url: siteUrl,
+      inLanguage: 'en-US',
+    },
+  ],
 };
 
 const NAV_ITEMS = [
@@ -86,6 +110,10 @@ export default function RootLayout({
   return (
     <html lang="en" className="dark">
       <body className="min-h-screen flex flex-col">
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(SITE_JSON_LD) }}
+        />
         <PageTracker />
         <header className="sticky top-0 z-40 border-b border-slate-800/80 bg-obsidian-950/85 backdrop-blur-md">
           <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6">

@@ -1,3 +1,4 @@
+import type { Metadata } from 'next';
 import Link from 'next/link';
 import {
   ArrowRight,
@@ -29,6 +30,12 @@ import {
 import { formatNumber, formatPrice, formatUtcDate, safeJsonParse } from '@/lib/slug';
 
 export const dynamic = 'force-dynamic';
+
+export const metadata: Metadata = {
+  alternates: {
+    canonical: '/',
+  },
+};
 
 export default function HomePage() {
   const stats = getDashboardStats();
