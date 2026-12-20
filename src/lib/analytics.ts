@@ -87,11 +87,17 @@ function getMemoryBuffer(): AnalyticsEvent[] {
   return globalThis.__fatetideAnalyticsBuffer;
 }
 
+function getUpstashConfig(): { baseUrl: string; token: string } | null {
+  const rawUrl =
+    process.env.UPSTASH_REDIS_REST_URL?.trim() || process.env.KV_REST_API_URL?.trim() || '';
+  const token =
+    process.env.UPSTASH_REDIS_REST_TOKEN?.trim() || process.env.KV_REST_API_TOKEN?.trim() || '';
+  if (!rawUrl || !token) return null;
+  return { baseUrl: rawUrl.replace(/\/+$/, ''), token };
+}
+
 function hasUpstash(): boolean {
-  return Boolean(
-    process.env.UPSTASH_REDIS_REST_URL?.trim() &&
-      process.env.UPSTASH_REDIS_REST_TOKEN?.trim()
-  );
+  return Boolean(getUpstashConfig());
 }
 
 export function getAnalyticsStorageMode(): StorageMode {
@@ -253,15 +259,14 @@ export function extractSearchKeyword(
 }
 
 async function upstashPipeline(commands: Array<Array<string | number>>): Promise<unknown[] | null> {
-  const baseUrl = process.env.UPSTASH_REDIS_REST_URL?.trim().replace(/\/+$/, '');
-  const token = process.env.UPSTASH_REDIS_REST_TOKEN?.trim();
-  if (!baseUrl || !token) return null;
+  const config = getUpstashConfig();
+  if (!config) return null;
 
   try {
-    const res = await fetch(`${baseUrl}/pipeline`, {
+    const res = await fetch(`${config.baseUrl}/pipeline`, {
       method: 'POST',
       headers: {
-        Authorization: `Bearer ${token}`,
+        Authorization: `Bearer ${config.token}`,
         'Content-Type': 'application/json',
       },
       body: JSON.stringify(commands),
@@ -323,7 +328,7 @@ async function loadEventsSince(minTs: number): Promise<AnalyticsEvent[]> {
   const mode = getAnalyticsStorageMode();
 
   if (mode === 'upstash-redis') {
-    const res = await upstashPipeline([['LRANGE', REDIS_KEY, 0, 5000]]);
+    const res = await upstashPipeline([['LRANGE', REDIS_KEY, 0, MAX_STORED_EVENTS - 1]]);
     const rawList = Array.isArray(res?.[0]) ? (res![0] as string[]) : [];
     const events: AnalyticsEvent[] = [];
     for (const raw of rawList) {
