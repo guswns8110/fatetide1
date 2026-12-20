@@ -1,0 +1,40 @@
+name: DropPulse Auto Publish
+
+on:
+  schedule:
+    # Run every hour to keep patch notes, RSS news, deals, codes & TV countdowns fresh
+    - cron: '0 * * * *'
+  workflow_dispatch:
+
+jobs:
+  sync-and-publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22+
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run full auto-publish cycle (100 Steam games + RSS + Deals + Shows + Codes)
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_MODEL: gemini-3.5-flash-lite
+          SITE_URL: ${{ vars.SITE_URL }}
+          INDEXNOW_KEY: ${{ secrets.INDEXNOW_KEY }}
+        run: npm run pipeline:sync -- --limit=15
+
+      - name: Commit updated SQLite database (optional for single-node deployments)
+        run: |
+          if [ -f data/droppulse.sqlite ]; then
+            git config user.name "DropPulse Bot"
+            git config user.email "bot@droppulse.local"
+            git add -f data/droppulse.sqlite
+            git diff --cached --quiet || (git commit -m "chore: auto-publish sync $(date -u +%Y-%m-%dT%H:%M:%SZ)" && git push)
+          fi

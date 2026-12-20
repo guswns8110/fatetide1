@@ -1,0 +1,15 @@
+node_modules/
+.next/
+out/
+dist/
+# Track data/droppulse.sqlite so Vercel bundles the latest published snapshot!
+data/*.sqlite-wal
+data/*.sqlite-shm
+data/pending-candidates.json
+data/agent-briefs.json
+.env
+.env.local
+.env*.local
+*.log
+next-env.d.ts
+.DS_Store
