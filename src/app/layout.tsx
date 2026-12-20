@@ -57,6 +57,15 @@ export const metadata: Metadata = {
     title: 'FateTide — Live Gaming & OTT Hub',
     description: 'Original guides, fact-verified patch notes, streaming countdowns, and PC game deals.',
   },
+  icons: {
+    icon: [
+      { url: '/icon.svg', type: 'image/svg+xml' },
+      { url: '/icon', type: 'image/png', sizes: '192x192' },
+      { url: '/favicon.ico', sizes: 'any' },
+    ],
+    shortcut: '/icon.svg',
+    apple: [{ url: '/apple-icon', sizes: '180x180', type: 'image/png' }],
+  },
 };
 
 const NAV_ITEMS = [
