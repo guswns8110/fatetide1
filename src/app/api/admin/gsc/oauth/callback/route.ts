@@ -48,11 +48,13 @@ export async function GET(request: NextRequest) {
 
   const authed = await isAdminAuthenticated();
   if (!authed) {
+    console.error('[gsc-oauth] callback rejected: not authenticated');
     return NextResponse.redirect(new URL('/admin', origin));
   }
 
   const errorParam = request.nextUrl.searchParams.get('error');
   if (errorParam) {
+    console.error('[gsc-oauth] Google denied consent:', errorParam);
     return redirectWith('denied');
   }
 
@@ -61,15 +63,23 @@ export async function GET(request: NextRequest) {
   const savedState = request.cookies.get('ft_gsc_oauth_state')?.value;
 
   if (!code || !state || !savedState || state !== savedState) {
+    console.error('[gsc-oauth] invalid state or missing code', {
+      hasCode: Boolean(code),
+      hasState: Boolean(state),
+      hasSavedState: Boolean(savedState),
+      stateMatches: Boolean(state && savedState && state === savedState),
+    });
     return redirectWith('invalid_state');
   }
 
   const config = getGscOAuthConfig();
   if (!config) {
+    console.error('[gsc-oauth] missing oauth client configuration');
     return redirectWith('missing_config');
   }
 
   if (process.env.VERCEL) {
+    console.error('[gsc-oauth] callback invoked on Vercel read-only runtime');
     return redirectWith('local_required');
   }
 
@@ -90,12 +100,14 @@ export async function GET(request: NextRequest) {
       cache: 'no-store',
     });
     if (!tokenRes.ok) {
+      console.error('[gsc-oauth] token exchange failed with HTTP', tokenRes.status);
       return redirectWith('token_error');
     }
 
     const data = (await tokenRes.json()) as { refresh_token?: string };
     const refreshToken = data.refresh_token?.trim();
     if (!refreshToken) {
+      console.error('[gsc-oauth] token exchange succeeded but no refresh_token returned');
       return redirectWith('no_refresh_token');
     }
 
@@ -104,7 +116,8 @@ export async function GET(request: NextRequest) {
     clearGscCaches();
 
     return redirectWith('connected');
-  } catch {
+  } catch (err) {
+    console.error('[gsc-oauth] callback exception:', err instanceof Error ? err.message : 'unknown');
     return redirectWith('token_error');
   }
 }

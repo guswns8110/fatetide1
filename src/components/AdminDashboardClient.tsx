@@ -40,6 +40,7 @@ export interface AdminArticleItem {
 interface AdminDashboardClientProps {
   initialAnalytics: AnalyticsSummary;
   initialGsc: GscSummary;
+  initialGscNotice?: string | null;
   initialContentStats: AdminContentStats;
   initialArticles: AdminArticleItem[];
 }
@@ -306,6 +307,7 @@ function RankingCard({
 export function AdminDashboardClient({
   initialAnalytics,
   initialGsc,
+  initialGscNotice = null,
   initialContentStats,
   initialArticles,
 }: AdminDashboardClientProps) {
@@ -362,6 +364,48 @@ export function AdminDashboardClient({
       : analytics.storageMode === 'sqlite-local'
         ? '로컬 DB (SQLite)'
         : '실시간 임시 저장소 (인메모리)';
+
+  const gscNoticeInfo: { tone: 'success' | 'warn' | 'error'; text: string } | null = (() => {
+    switch (initialGscNotice) {
+      case 'connected':
+        return {
+          tone: 'success',
+          text: 'Google Search Console 연결이 완료되어 로컬 .env.local에 저장되었습니다!',
+        };
+      case 'local_required':
+        return {
+          tone: 'warn',
+          text: '실사이트(fatetide.fun)에서는 보안상 토큰 파일 자동 저장이 불가합니다. http://localhost:3000/admin 에서 한 번만 다시 연결해 주세요.',
+        };
+      case 'denied':
+        return {
+          tone: 'warn',
+          text: 'Google 권한 승인이 취소되었습니다. 다시 시도해 주세요.',
+        };
+      case 'invalid_state':
+        return {
+          tone: 'error',
+          text: '보안 상태 확인(state)에 실패했습니다. 새로고침 후 다시 연결해 주세요.',
+        };
+      case 'token_error':
+        return {
+          tone: 'error',
+          text: 'Google 인증 토큰 교환 중 오류가 발생했습니다. 다시 연결해 주세요.',
+        };
+      case 'no_refresh_token':
+        return {
+          tone: 'error',
+          text: 'Google에서 재사용 토큰(refresh_token)을 받지 못했습니다. 다시 연결해 주세요.',
+        };
+      case 'missing_config':
+        return {
+          tone: 'error',
+          text: 'GSC_OAUTH_CLIENT_ID 또는 GSC_OAUTH_CLIENT_SECRET 환경변수가 누락되어 있습니다.',
+        };
+      default:
+        return null;
+    }
+  })();
 
   return (
     <div className="min-h-screen bg-[#f5f7fb] text-slate-900">
@@ -525,6 +569,20 @@ export function AdminDashboardClient({
               )}
             </div>
           </div>
+
+          {gscNoticeInfo && (
+            <div
+              className={`rounded-xl border px-4 py-3 text-xs font-semibold ${
+                gscNoticeInfo.tone === 'success'
+                  ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
+                  : gscNoticeInfo.tone === 'warn'
+                    ? 'border-amber-200 bg-amber-50 text-amber-900'
+                    : 'border-rose-200 bg-rose-50 text-rose-800'
+              }`}
+            >
+              {gscNoticeInfo.text}
+            </div>
+          )}
 
           {gsc.status === 'connected' ? (
             <div className="space-y-4">

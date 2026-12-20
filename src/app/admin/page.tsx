@@ -13,11 +13,17 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 
-export default async function AdminPage() {
+interface AdminPageProps {
+  searchParams: Promise<{ gsc?: string }>;
+}
+
+export default async function AdminPage({ searchParams }: AdminPageProps) {
   const authed = await isAdminAuthenticated();
   if (!authed) {
     return <AdminLoginForm />;
   }
+
+  const { gsc: gscNotice } = await searchParams;
 
   const [analytics, gsc] = await Promise.all([
     getAnalyticsSummary('24h'),
@@ -51,6 +57,7 @@ export default async function AdminPage() {
     <AdminDashboardClient
       initialAnalytics={analytics}
       initialGsc={gsc}
+      initialGscNotice={gscNotice ?? null}
       initialContentStats={{
         totalGames: stats.totalGames,
         totalShows: stats.totalShows,
