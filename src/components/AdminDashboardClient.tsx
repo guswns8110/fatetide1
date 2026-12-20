@@ -502,6 +502,12 @@ export function AdminDashboardClient({
                   연동됨
                 </span>
               )}
+              {gsc.status === 'oauth_ready' && (
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-blue-50 border border-blue-200 px-3 py-1 text-[11px] font-semibold text-blue-700">
+                  <span className="h-1.5 w-1.5 rounded-full bg-blue-500" />
+                  연결 준비됨
+                </span>
+              )}
               {gsc.status === 'not_configured' && (
                 <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 border border-slate-200 px-3 py-1 text-[11px] font-semibold text-slate-600">
                   연동 대기
@@ -595,28 +601,44 @@ export function AdminDashboardClient({
                 </table>
               </div>
             </div>
+          ) : gsc.status === 'oauth_ready' ? (
+            <div className="rounded-xl border border-blue-200 bg-blue-50/70 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 text-xs text-slate-700">
+              <div className="space-y-1 leading-relaxed">
+                <p className="font-bold text-slate-900">
+                  Google OAuth 설정이 준비되었습니다.
+                </p>
+                <p className="text-slate-600">
+                  아래 버튼을 눌러 <strong>fatetide.fun</strong> 소유자 Google 계정으로 읽기 권한을 승인하면
+                  구글 유입 검색어 TOP 20 표가 즉시 활성화됩니다.
+                </p>
+              </div>
+              <a
+                href="/api/admin/gsc/oauth/start"
+                className="inline-flex shrink-0 items-center justify-center rounded-full bg-blue-600 px-4 py-2 text-xs font-bold text-white shadow-sm hover:bg-blue-700 transition"
+              >
+                Google 계정으로 Search Console 연결
+              </a>
+            </div>
           ) : (
             <div className="rounded-xl border border-slate-200 bg-slate-50/80 p-4 space-y-3 text-xs text-slate-700 leading-relaxed">
               {gsc.errorMessage ? (
                 <p className="font-semibold text-rose-700">{gsc.errorMessage}</p>
               ) : (
                 <p className="font-semibold text-slate-800">
-                  구글 검색어 TOP 20을 불러오려면 Google Search Console 서비스 계정 연결이 필요합니다.
+                  구글 검색어 TOP 20을 불러오려면 Google Search Console 연동이 필요합니다.
                 </p>
               )}
               <ol className="list-decimal list-inside space-y-1 text-slate-600">
                 <li>
-                  Google Cloud Console에서 Search Console API를 사용 설정한 뒤{' '}
-                  <strong>서비스 계정 JSON 키</strong>(<code className="font-mono text-[11px]">client_email</code>,{' '}
-                  <code className="font-mono text-[11px]">private_key</code> 포함)를 발급받습니다.
+                  Google Cloud Console에서 <strong>OAuth 2.0 클라이언트 ID</strong>를 생성해{' '}
+                  <code className="font-mono text-[11px]">GSC_OAUTH_CLIENT_ID</code> ·{' '}
+                  <code className="font-mono text-[11px]">GSC_OAUTH_CLIENT_SECRET</code> 환경변수를 등록하고
+                  Google 계정 연결을 완료합니다.
                 </li>
                 <li>
-                  Google Search Console의 <strong>설정 → 사용자 및 권한</strong>에 해당 서비스 계정 이메일을
-                  추가합니다.
-                </li>
-                <li>
-                  Vercel 환경변수에 <code className="font-mono text-[11px]">GSC_SERVICE_ACCOUNT_JSON</code> 값을
-                  등록하고 재배포하면 이 표가 자동으로 활성화됩니다.
+                  또는 기존 서비스 계정 JSON 키를 사용하는 경우{' '}
+                  <code className="font-mono text-[11px]">GSC_SERVICE_ACCOUNT_JSON</code> 환경변수와 Search Console
+                  사용자 권한으로 연동할 수 있습니다.
                 </li>
               </ol>
             </div>

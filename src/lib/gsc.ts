@@ -9,7 +9,12 @@ export interface GscQueryRow {
   position: number;
 }
 
-export type GscStatus = 'connected' | 'not_configured' | 'invalid_key_type' | 'error';
+export type GscStatus =
+  | 'connected'
+  | 'oauth_ready'
+  | 'not_configured'
+  | 'invalid_key_type'
+  | 'error';
 
 export interface GscSummary {
   configured: boolean;
@@ -37,7 +42,7 @@ type CredLoadResult =
   | { kind: 'invalid_key_type'; message: string }
   | { kind: 'error'; message: string };
 
-const GSC_SCOPE = 'https://www.googleapis.com/auth/webmasters.readonly';
+export const GSC_SCOPE = 'https://www.googleapis.com/auth/webmasters.readonly';
 const OAUTH_TOKEN_URL = 'https://oauth2.googleapis.com/token';
 const TOKEN_TTL_MS = 50 * 60 * 1000;
 const SUCCESS_CACHE_MS = 10 * 60 * 1000;
@@ -45,7 +50,7 @@ const ERROR_CACHE_MS = 60 * 1000;
 
 declare global {
   // eslint-disable-next-line no-var
-  var __fatetideGscTokenCache: { email: string; token: string; expiresAt: number } | undefined;
+  var __fatetideGscTokenCache: { key: string; token: string; expiresAt: number } | undefined;
   // eslint-disable-next-line no-var
   var __fatetideGscResultCache: Map<string, { data: GscSummary; expiresAt: number }> | undefined;
 }
@@ -55,6 +60,18 @@ function getResultCache() {
     globalThis.__fatetideGscResultCache = new Map();
   }
   return globalThis.__fatetideGscResultCache;
+}
+
+export function clearGscCaches(): void {
+  globalThis.__fatetideGscTokenCache = undefined;
+  globalThis.__fatetideGscResultCache?.clear();
+}
+
+export function getGscOAuthConfig(): { clientId: string; clientSecret: string } | null {
+  const clientId = process.env.GSC_OAUTH_CLIENT_ID?.trim();
+  const clientSecret = process.env.GSC_OAUTH_CLIENT_SECRET?.trim();
+  if (!clientId || !clientSecret) return null;
+  return { clientId, clientSecret };
 }
 
 function base64UrlEncode(input: string | Buffer): string {
@@ -85,14 +102,14 @@ function getSiteCandidates(): string[] {
   return ['sc-domain:fatetide.fun', 'https://fatetide.fun/'];
 }
 
-function loadCredentials(): CredLoadResult {
+function loadServiceAccountCredentials(): CredLoadResult {
   const rawJson = process.env.GSC_SERVICE_ACCOUNT_JSON?.trim();
   if (rawJson) {
     if (/^(AQ\.|AIza)/i.test(rawJson)) {
       return {
         kind: 'invalid_key_type',
         message:
-          '입력된 값이 Google 일반 API 키 형식(AQ. / AIza)입니다. Search Console API는 서비스 계정 JSON 키(client_email, private_key 포함)만 사용할 수 있습니다.',
+          '입력된 값이 Google 일반 API 키 형식(AQ. / AIza)입니다. Search Console API는 Google OAuth 2.0 연결 또는 서비스 계정 JSON 키만 사용할 수 있습니다.',
       };
     }
 
@@ -154,10 +171,56 @@ function loadCredentials(): CredLoadResult {
   return { kind: 'not_configured' };
 }
 
-async function getAccessToken(creds: ServiceAccountCreds): Promise<string> {
+async function getOAuthAccessToken(
+  clientId: string,
+  clientSecret: string,
+  refreshToken: string
+): Promise<string> {
+  const cacheKey = `oauth:${clientId}:${refreshToken.slice(-8)}`;
   const now = Date.now();
   const cached = globalThis.__fatetideGscTokenCache;
-  if (cached && cached.email === creds.clientEmail && cached.expiresAt > now) {
+  if (cached && cached.key === cacheKey && cached.expiresAt > now) {
+    return cached.token;
+  }
+
+  const body = new URLSearchParams({
+    client_id: clientId,
+    client_secret: clientSecret,
+    refresh_token: refreshToken,
+    grant_type: 'refresh_token',
+  });
+
+  const res = await fetch(OAUTH_TOKEN_URL, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: body.toString(),
+    cache: 'no-store',
+  });
+
+  if (!res.ok) {
+    const text = await res.text().catch(() => '');
+    throw new Error(`Google OAuth 토큰 갱신 실패 (HTTP ${res.status}): ${text.slice(0, 180)}`);
+  }
+
+  const data = (await res.json()) as { access_token?: string };
+  if (!data.access_token) {
+    throw new Error('Google OAuth 응답에 access_token이 없습니다.');
+  }
+
+  globalThis.__fatetideGscTokenCache = {
+    key: cacheKey,
+    token: data.access_token,
+    expiresAt: now + TOKEN_TTL_MS,
+  };
+
+  return data.access_token;
+}
+
+async function getServiceAccountAccessToken(creds: ServiceAccountCreds): Promise<string> {
+  const cacheKey = `sa:${creds.clientEmail}`;
+  const now = Date.now();
+  const cached = globalThis.__fatetideGscTokenCache;
+  if (cached && cached.key === cacheKey && cached.expiresAt > now) {
     return cached.token;
   }
 
@@ -195,7 +258,7 @@ async function getAccessToken(creds: ServiceAccountCreds): Promise<string> {
 
   if (!res.ok) {
     const text = await res.text().catch(() => '');
-    throw new Error(`Google OAuth 토큰 발급 실패 (HTTP ${res.status}): ${text.slice(0, 180)}`);
+    throw new Error(`Google 서비스 계정 토큰 발급 실패 (HTTP ${res.status}): ${text.slice(0, 180)}`);
   }
 
   const data = (await res.json()) as { access_token?: string };
@@ -204,7 +267,7 @@ async function getAccessToken(creds: ServiceAccountCreds): Promise<string> {
   }
 
   globalThis.__fatetideGscTokenCache = {
-    email: creds.clientEmail,
+    key: cacheKey,
     token: data.access_token,
     expiresAt: now + TOKEN_TTL_MS,
   };
@@ -250,18 +313,39 @@ export async function getGscSummary(range: AnalyticsRange): Promise<GscSummary> 
   const candidates = getSiteCandidates();
   const primarySite = candidates[0] ?? 'sc-domain:fatetide.fun';
 
-  const credResult = loadCredentials();
-  if (credResult.kind === 'not_configured') {
-    return emptySummary('not_configured', primarySite, startDate, endDate);
-  }
-  if (credResult.kind === 'invalid_key_type') {
-    return emptySummary('invalid_key_type', primarySite, startDate, endDate, credResult.message);
-  }
-  if (credResult.kind === 'error') {
-    return emptySummary('error', primarySite, startDate, endDate, credResult.message);
+  // Priority 1: User OAuth 2.0 credentials
+  const oauth = getGscOAuthConfig();
+  const refreshToken = process.env.GSC_OAUTH_REFRESH_TOKEN?.trim();
+
+  let tokenLoader: (() => Promise<string>) | null = null;
+  let cacheId = '';
+  let authLabel = '';
+
+  if (oauth) {
+    if (!refreshToken) {
+      return emptySummary('oauth_ready', primarySite, startDate, endDate);
+    }
+    cacheId = `oauth:${oauth.clientId}:${refreshToken.slice(-8)}`;
+    authLabel = '연결된 Google 계정';
+    tokenLoader = () => getOAuthAccessToken(oauth.clientId, oauth.clientSecret, refreshToken);
+  } else {
+    // Priority 2: Service Account JSON credentials
+    const credResult = loadServiceAccountCredentials();
+    if (credResult.kind === 'not_configured') {
+      return emptySummary('not_configured', primarySite, startDate, endDate);
+    }
+    if (credResult.kind === 'invalid_key_type') {
+      return emptySummary('invalid_key_type', primarySite, startDate, endDate, credResult.message);
+    }
+    if (credResult.kind === 'error') {
+      return emptySummary('error', primarySite, startDate, endDate, credResult.message);
+    }
+    cacheId = `sa:${credResult.creds.clientEmail}`;
+    authLabel = `서비스 계정(${credResult.creds.clientEmail})`;
+    tokenLoader = () => getServiceAccountAccessToken(credResult.creds);
   }
 
-  const cacheKey = `${range}:${primarySite}:${credResult.creds.clientEmail}`;
+  const cacheKey = `${range}:${primarySite}:${cacheId}`;
   const cache = getResultCache();
   const hit = cache.get(cacheKey);
   if (hit && hit.expiresAt > Date.now()) {
@@ -270,7 +354,7 @@ export async function getGscSummary(range: AnalyticsRange): Promise<GscSummary> 
 
   let token: string;
   try {
-    token = await getAccessToken(credResult.creds);
+    token = await tokenLoader();
   } catch (err) {
     const summary = emptySummary(
       'error',
@@ -308,7 +392,7 @@ export async function getGscSummary(range: AnalyticsRange): Promise<GscSummary> 
       if (res.status === 403 || res.status === 404) {
         lastError =
           res.status === 403
-            ? `Search Console에서 서비스 계정(${credResult.creds.clientEmail})에 '${siteUrl}' 열람 권한이 없습니다. 사용자 및 권한 메뉴에서 추가해 주세요.`
+            ? `Search Console에서 ${authLabel}에 '${siteUrl}' 열람 권한이 없습니다.`
             : `Search Console에 '${siteUrl}' 속성이 등록되어 있지 않습니다.`;
         continue;
       }
@@ -334,7 +418,10 @@ export async function getGscSummary(range: AnalyticsRange): Promise<GscSummary> 
       const totalImpressions = queries.reduce((sum, r) => sum + r.impressions, 0);
       const avgCtr =
         totalImpressions > 0 ? Math.round((totalClicks / totalImpressions) * 1000) / 10 : 0;
-      const weightedPosSum = queries.reduce((sum, r) => sum + r.position * Math.max(1, r.impressions), 0);
+      const weightedPosSum = queries.reduce(
+        (sum, r) => sum + r.position * Math.max(1, r.impressions),
+        0
+      );
       const weightedWeight = queries.reduce((sum, r) => sum + Math.max(1, r.impressions), 0);
       const avgPosition =
         queries.length > 0 ? Math.round((weightedPosSum / weightedWeight) * 10) / 10 : 0;
