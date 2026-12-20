@@ -2,6 +2,7 @@ import { getDb, isReadOnlyRuntime } from './db';
 
 export type AnalyticsRange = '1h' | '6h' | '24h' | '7d' | '30d';
 export type StorageMode = 'upstash-redis' | 'sqlite-local' | 'vercel-memory';
+export type KeywordSource = '' | 'site-search' | 'inbound';
 
 export interface AnalyticsEvent {
   ts: number;
@@ -16,6 +17,8 @@ export interface AnalyticsEvent {
   sessionId: string;
   isNewVisitor: boolean;
   isEntry: boolean;
+  searchKeyword?: string;
+  keywordSource?: KeywordSource;
 }
 
 export interface AnalyticsBucket {
@@ -55,12 +58,16 @@ export interface AnalyticsSummary {
   referrers: AnalyticsRankItem[];
   browsers: AnalyticsRankItem[];
   operatingSystems: AnalyticsRankItem[];
+  siteSearchKeywords: AnalyticsRankItem[];
+  inboundKeywords: AnalyticsRankItem[];
   recentViews: Array<{
     timeLabel: string;
     path: string;
     pageTitle: string;
     referrer: string;
     countryDevice: string;
+    searchKeyword?: string;
+    keywordSource?: KeywordSource;
   }>;
 }
 
@@ -195,6 +202,56 @@ export function normalizeReferrer(rawRef: string): string {
   }
 }
 
+function cleanKeyword(raw: string | null | undefined): string {
+  if (!raw) return '';
+  return raw.replace(/\s+/g, ' ').trim().slice(0, 80);
+}
+
+const INTERNAL_HOSTS = new Set(['fatetide.fun', 'fatetide1.vercel.app', 'localhost', '127.0.0.1']);
+
+export function extractSearchKeyword(
+  pagePath: string,
+  rawSearch: string,
+  rawReferrer: string
+): { keyword: string; source: KeywordSource } {
+  const searchInput = (rawSearch || '').trim();
+  if (searchInput) {
+    try {
+      const qs = searchInput.startsWith('?') ? searchInput.slice(1) : searchInput;
+      const params = new URLSearchParams(qs);
+      if (pagePath === '/search') {
+        const q = cleanKeyword(params.get('q'));
+        if (q) return { keyword: q, source: 'site-search' };
+      } else {
+        for (const key of ['utm_term', 'q', 'query', 'keyword', 'search']) {
+          const val = cleanKeyword(params.get(key));
+          if (val) return { keyword: val, source: 'inbound' };
+        }
+      }
+    } catch {
+      // ignore malformed query strings
+    }
+  }
+
+  const refInput = (rawReferrer || '').trim();
+  if (refInput) {
+    try {
+      const parsed = new URL(refInput);
+      const host = parsed.hostname.toLowerCase().replace(/^www\./, '');
+      if (host && !INTERNAL_HOSTS.has(host)) {
+        for (const key of ['q', 'query', 'p', 'text', 'wd', 'keyword']) {
+          const val = cleanKeyword(parsed.searchParams.get(key));
+          if (val) return { keyword: val, source: 'inbound' };
+        }
+      }
+    } catch {
+      // ignore malformed referrers
+    }
+  }
+
+  return { keyword: '', source: '' };
+}
+
 async function upstashPipeline(commands: Array<Array<string | number>>): Promise<unknown[] | null> {
   const baseUrl = process.env.UPSTASH_REDIS_REST_URL?.trim().replace(/\/+$/, '');
   const token = process.env.UPSTASH_REDIS_REST_TOKEN?.trim();
@@ -234,8 +291,8 @@ export async function recordAnalyticsEvent(event: AnalyticsEvent): Promise<void>
     db.prepare(`
       INSERT INTO analytics_events (
         ts, path, page_title, referrer, country, browser, os, device,
-        visitor_id, session_id, is_new_visitor, is_entry
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        visitor_id, session_id, is_new_visitor, is_entry, search_keyword, keyword_source
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `).run(
       event.ts,
       event.path,
@@ -248,7 +305,9 @@ export async function recordAnalyticsEvent(event: AnalyticsEvent): Promise<void>
       event.visitorId,
       event.sessionId,
       event.isNewVisitor ? 1 : 0,
-      event.isEntry ? 1 : 0
+      event.isEntry ? 1 : 0,
+      event.searchKeyword ?? '',
+      event.keywordSource ?? ''
     );
     return;
   }
@@ -270,7 +329,16 @@ async function loadEventsSince(minTs: number): Promise<AnalyticsEvent[]> {
     for (const raw of rawList) {
       try {
         const parsed = JSON.parse(raw) as AnalyticsEvent;
-        if (parsed && parsed.ts >= minTs) events.push(parsed);
+        if (parsed && parsed.ts >= minTs) {
+          events.push({
+            ...parsed,
+            searchKeyword: typeof parsed.searchKeyword === 'string' ? parsed.searchKeyword : '',
+            keywordSource:
+              parsed.keywordSource === 'site-search' || parsed.keywordSource === 'inbound'
+                ? parsed.keywordSource
+                : '',
+          });
+        }
       } catch {
         // skip invalid record
       }
@@ -295,6 +363,8 @@ async function loadEventsSince(minTs: number): Promise<AnalyticsEvent[]> {
       session_id: string;
       is_new_visitor: number;
       is_entry: number;
+      search_keyword?: string;
+      keyword_source?: string;
     }>;
 
     return rows.map((r) => ({
@@ -310,6 +380,11 @@ async function loadEventsSince(minTs: number): Promise<AnalyticsEvent[]> {
       sessionId: String(r.session_id),
       isNewVisitor: Number(r.is_new_visitor) === 1,
       isEntry: Number(r.is_entry) === 1,
+      searchKeyword: typeof r.search_keyword === 'string' ? r.search_keyword : '',
+      keywordSource:
+        r.keyword_source === 'site-search' || r.keyword_source === 'inbound'
+          ? (r.keyword_source as KeywordSource)
+          : '',
     }));
   }
 
@@ -384,6 +459,36 @@ function rankBy(
     .slice(0, limit)
     .map(([label, info]) => ({
       label,
+      sublabel: info.sublabel,
+      count: info.count,
+      pct: Math.round((info.count / total) * 1000) / 10,
+    }));
+}
+
+function rankKeywords(
+  events: AnalyticsEvent[],
+  source: KeywordSource,
+  sublabelFn: (label: string, sample: AnalyticsEvent) => string | undefined,
+  limit = 12
+): AnalyticsRankItem[] {
+  const filtered = events.filter((e) => e.keywordSource === source && (e.searchKeyword ?? '').trim());
+  const counts = new Map<string, { label: string; count: number; sublabel?: string }>();
+  for (const e of filtered) {
+    const raw = (e.searchKeyword ?? '').trim();
+    const key = raw.toLowerCase();
+    const existing = counts.get(key);
+    if (existing) {
+      existing.count += 1;
+    } else {
+      counts.set(key, { label: raw, count: 1, sublabel: sublabelFn(raw, e) });
+    }
+  }
+  const total = filtered.length || 1;
+  return Array.from(counts.values())
+    .sort((a, b) => b.count - a.count)
+    .slice(0, limit)
+    .map((info) => ({
+      label: info.label,
       sublabel: info.sublabel,
       count: info.count,
       pct: Math.round((info.count / total) * 1000) / 10,
@@ -478,7 +583,22 @@ export async function getAnalyticsSummary(range: AnalyticsRange): Promise<Analyt
       pageTitle: e.pageTitle || e.path,
       referrer: e.referrer,
       countryDevice: `${e.country} · ${e.device}`,
+      searchKeyword: e.searchKeyword || undefined,
+      keywordSource: e.keywordSource || undefined,
     }));
+
+  const siteSearchKeywords = rankKeywords(
+    currentEvents,
+    'site-search',
+    (label) => `/search?q=${encodeURIComponent(label)}`,
+    12
+  );
+  const inboundKeywords = rankKeywords(
+    currentEvents,
+    'inbound',
+    (_label, sample) => sample.referrer,
+    12
+  );
 
   return {
     range,
@@ -505,6 +625,8 @@ export async function getAnalyticsSummary(range: AnalyticsRange): Promise<Analyt
     referrers: rankBy(currentEvents, (e) => e.referrer, undefined, 10),
     browsers: rankBy(currentEvents, (e) => e.browser, undefined, 8),
     operatingSystems: rankBy(currentEvents, (e) => e.os, undefined, 8),
+    siteSearchKeywords,
+    inboundKeywords,
     recentViews,
   };
 }

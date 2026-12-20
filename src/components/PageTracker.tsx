@@ -1,7 +1,7 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
-import { usePathname } from 'next/navigation';
+import { Suspense, useEffect, useRef } from 'react';
+import { usePathname, useSearchParams } from 'next/navigation';
 
 function getOrCreateId(storage: Storage, key: string): { id: string; isNew: boolean } {
   try {
@@ -18,21 +18,26 @@ function getOrCreateId(storage: Storage, key: string): { id: string; isNew: bool
   }
 }
 
-export function PageTracker() {
+function PageTrackerInner() {
   const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const searchStr = searchParams.toString();
   const lastTrackedRef = useRef<string | null>(null);
 
   useEffect(() => {
     if (!pathname) return;
     if (pathname.startsWith('/admin') || pathname.startsWith('/api')) return;
-    if (lastTrackedRef.current === pathname) return;
-    lastTrackedRef.current = pathname;
+
+    const trackKey = searchStr ? `${pathname}?${searchStr}` : pathname;
+    if (lastTrackedRef.current === trackKey) return;
+    lastTrackedRef.current = trackKey;
 
     const visitor = getOrCreateId(window.localStorage, 'ft_vid');
     const session = getOrCreateId(window.sessionStorage, 'ft_sid');
 
     const payload = JSON.stringify({
       path: pathname,
+      search: searchStr ? `?${searchStr}` : '',
       title: document.title.replace(/\s*\|\s*FateTide\s*$/i, '').trim() || pathname,
       referrer: document.referrer || '',
       visitorId: visitor.id,
@@ -51,7 +56,15 @@ export function PageTracker() {
     } catch {
       // Never disturb browsing experience on analytics error
     }
-  }, [pathname]);
+  }, [pathname, searchStr]);
 
   return null;
+}
+
+export function PageTracker() {
+  return (
+    <Suspense fallback={null}>
+      <PageTrackerInner />
+    </Suspense>
+  );
 }

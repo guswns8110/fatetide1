@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { isAdminAuthenticated } from '@/lib/admin-auth';
 import { getAnalyticsSummary, normalizeRange } from '@/lib/analytics';
 import { getDashboardStats, getRecentAllArticles, getSitemapEntries } from '@/lib/db';
+import { getGscSummary } from '@/lib/gsc';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -14,7 +15,10 @@ export async function GET(request: NextRequest) {
 
   const { searchParams } = new URL(request.url);
   const range = normalizeRange(searchParams.get('range'));
-  const analytics = await getAnalyticsSummary(range);
+  const [analytics, gsc] = await Promise.all([
+    getAnalyticsSummary(range),
+    getGscSummary(range),
+  ]);
   const stats = getDashboardStats();
   const sitemapEntries = getSitemapEntries();
   const sitemapTotal =
@@ -41,6 +45,7 @@ export async function GET(request: NextRequest) {
 
   return NextResponse.json({
     analytics,
+    gsc,
     contentStats: {
       totalGames: stats.totalGames,
       totalShows: stats.totalShows,

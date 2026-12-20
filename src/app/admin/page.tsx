@@ -4,6 +4,7 @@ import { AdminLoginForm } from '@/components/AdminLoginForm';
 import { isAdminAuthenticated } from '@/lib/admin-auth';
 import { getAnalyticsSummary } from '@/lib/analytics';
 import { getDashboardStats, getRecentAllArticles, getSitemapEntries } from '@/lib/db';
+import { getGscSummary } from '@/lib/gsc';
 
 export const dynamic = 'force-dynamic';
 
@@ -18,7 +19,10 @@ export default async function AdminPage() {
     return <AdminLoginForm />;
   }
 
-  const analytics = await getAnalyticsSummary('24h');
+  const [analytics, gsc] = await Promise.all([
+    getAnalyticsSummary('24h'),
+    getGscSummary('24h'),
+  ]);
   const stats = getDashboardStats();
   const sitemapEntries = getSitemapEntries();
   const sitemapPages =
@@ -46,6 +50,7 @@ export default async function AdminPage() {
   return (
     <AdminDashboardClient
       initialAnalytics={analytics}
+      initialGsc={gsc}
       initialContentStats={{
         totalGames: stats.totalGames,
         totalShows: stats.totalShows,

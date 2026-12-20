@@ -183,7 +183,9 @@ function initSchema(db: DatabaseSync): void {
       visitor_id TEXT NOT NULL,
       session_id TEXT NOT NULL,
       is_new_visitor INTEGER NOT NULL DEFAULT 0,
-      is_entry INTEGER NOT NULL DEFAULT 0
+      is_entry INTEGER NOT NULL DEFAULT 0,
+      search_keyword TEXT NOT NULL DEFAULT '',
+      keyword_source TEXT NOT NULL DEFAULT ''
     );
 
     CREATE INDEX IF NOT EXISTS idx_analytics_ts ON analytics_events(ts DESC);
@@ -208,6 +210,17 @@ function initSchema(db: DatabaseSync): void {
   }
   if (!colNames.has('is_original_editorial')) {
     db.exec('ALTER TABLE auto_articles ADD COLUMN is_original_editorial INTEGER NOT NULL DEFAULT 0');
+  }
+
+  const analyticsCols = db
+    .prepare('PRAGMA table_info(analytics_events)')
+    .all() as Array<{ name: string }>;
+  const analyticsColNames = new Set(analyticsCols.map((c) => c.name));
+  if (!analyticsColNames.has('search_keyword')) {
+    db.exec("ALTER TABLE analytics_events ADD COLUMN search_keyword TEXT NOT NULL DEFAULT ''");
+  }
+  if (!analyticsColNames.has('keyword_source')) {
+    db.exec("ALTER TABLE analytics_events ADD COLUMN keyword_source TEXT NOT NULL DEFAULT ''");
   }
 }
 

@@ -11,6 +11,7 @@ import type {
   AnalyticsSummary,
   KpiMetric,
 } from '@/lib/analytics';
+import type { GscSummary } from '@/lib/gsc';
 
 export interface AdminContentStats {
   totalGames: number;
@@ -38,6 +39,7 @@ export interface AdminArticleItem {
 
 interface AdminDashboardClientProps {
   initialAnalytics: AnalyticsSummary;
+  initialGsc: GscSummary;
   initialContentStats: AdminContentStats;
   initialArticles: AdminArticleItem[];
 }
@@ -248,10 +250,12 @@ function RankingCard({
   title,
   items,
   linkable = false,
+  emptyMessage = '아직 수집된 방문 데이터가 없습니다.',
 }: {
   title: string;
   items: AnalyticsRankItem[];
   linkable?: boolean;
+  emptyMessage?: string;
 }) {
   const maxCount = Math.max(1, ...items.map((i) => i.count));
   return (
@@ -259,7 +263,7 @@ function RankingCard({
       <h3 className="mb-3.5 text-sm font-bold text-slate-900">{title}</h3>
       {items.length === 0 ? (
         <p className="py-6 text-center text-xs text-slate-400">
-          아직 수집된 방문 데이터가 없습니다.
+          {emptyMessage}
         </p>
       ) : (
         <ul className="space-y-2.5">
@@ -301,12 +305,14 @@ function RankingCard({
 
 export function AdminDashboardClient({
   initialAnalytics,
+  initialGsc,
   initialContentStats,
   initialArticles,
 }: AdminDashboardClientProps) {
   const router = useRouter();
   const [range, setRange] = useState<AnalyticsRange>(initialAnalytics.range);
   const [analytics, setAnalytics] = useState<AnalyticsSummary>(initialAnalytics);
+  const [gsc, setGsc] = useState<GscSummary>(initialGsc);
   const [contentStats, setContentStats] = useState<AdminContentStats>(initialContentStats);
   const [articles, setArticles] = useState<AdminArticleItem[]>(initialArticles);
   const [loading, setLoading] = useState(false);
@@ -323,10 +329,12 @@ export function AdminDashboardClient({
       if (!res.ok) return;
       const data = (await res.json()) as {
         analytics: AnalyticsSummary;
+        gsc: GscSummary;
         contentStats: AdminContentStats;
         articles: AdminArticleItem[];
       };
       setAnalytics(data.analytics);
+      setGsc(data.gsc);
       setContentStats(data.contentStats);
       setArticles(data.articles);
     } finally {
@@ -461,6 +469,160 @@ export function AdminDashboardClient({
           <RankingCard title="운영체제" items={analytics.operatingSystems} />
         </section>
 
+        {/* Keyword Ranking Row */}
+        <section className="grid gap-4 md:grid-cols-2">
+          <RankingCard
+            title="사이트 내 인기 검색어"
+            items={analytics.siteSearchKeywords}
+            linkable
+            emptyMessage="아직 사이트 내 검색 기록이 없습니다."
+          />
+          <RankingCard
+            title="외부 유입·캠페인 키워드"
+            items={analytics.inboundKeywords}
+            emptyMessage="UTM(utm_term) 또는 외부 검색 파라미터 유입 시 자동 집계됩니다."
+          />
+        </section>
+
+        {/* Google Search Console Top 20 Queries */}
+        <section className="rounded-2xl border border-slate-200/80 bg-white p-5 sm:p-6 shadow-sm space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div className="space-y-0.5">
+              <h2 className="text-sm sm:text-base font-bold text-slate-900">
+                구글 유입 검색어 TOP 20 (Search Console)
+              </h2>
+              <p className="text-[11px] text-slate-500">
+                조회 기간: {gsc.startDate} ~ {gsc.endDate} · 속성: {gsc.siteUrl}
+              </p>
+            </div>
+            <div>
+              {gsc.status === 'connected' && (
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 border border-emerald-200 px-3 py-1 text-[11px] font-semibold text-emerald-700">
+                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                  연동됨
+                </span>
+              )}
+              {gsc.status === 'not_configured' && (
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 border border-slate-200 px-3 py-1 text-[11px] font-semibold text-slate-600">
+                  연동 대기
+                </span>
+              )}
+              {gsc.status === 'invalid_key_type' && (
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-50 border border-amber-200 px-3 py-1 text-[11px] font-semibold text-amber-700">
+                  키 형식 확인 필요
+                </span>
+              )}
+              {gsc.status === 'error' && (
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-rose-50 border border-rose-200 px-3 py-1 text-[11px] font-semibold text-rose-700">
+                  연결 오류
+                </span>
+              )}
+            </div>
+          </div>
+
+          {gsc.status === 'connected' ? (
+            <div className="space-y-4">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                <div className="rounded-xl border border-slate-100 bg-slate-50/70 p-3.5">
+                  <p className="text-[11px] font-medium text-slate-500">총 클릭수</p>
+                  <p className="mt-1 text-xl font-extrabold text-slate-900 tabular-nums">
+                    {formatNumberKo(gsc.totalClicks)}
+                  </p>
+                </div>
+                <div className="rounded-xl border border-slate-100 bg-slate-50/70 p-3.5">
+                  <p className="text-[11px] font-medium text-slate-500">총 노출수</p>
+                  <p className="mt-1 text-xl font-extrabold text-slate-900 tabular-nums">
+                    {formatNumberKo(gsc.totalImpressions)}
+                  </p>
+                </div>
+                <div className="rounded-xl border border-slate-100 bg-slate-50/70 p-3.5">
+                  <p className="text-[11px] font-medium text-slate-500">평균 클릭률</p>
+                  <p className="mt-1 text-xl font-extrabold text-slate-900 tabular-nums">
+                    {gsc.avgCtr}%
+                  </p>
+                </div>
+                <div className="rounded-xl border border-slate-100 bg-slate-50/70 p-3.5">
+                  <p className="text-[11px] font-medium text-slate-500">평균 순위</p>
+                  <p className="mt-1 text-xl font-extrabold text-slate-900 tabular-nums">
+                    {gsc.avgPosition > 0 ? `${gsc.avgPosition}위` : '—'}
+                  </p>
+                </div>
+              </div>
+
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs">
+                  <thead className="border-b border-slate-200 text-slate-500">
+                    <tr>
+                      <th className="py-2.5 pr-3 font-semibold whitespace-nowrap">순위</th>
+                      <th className="py-2.5 pr-4 font-semibold">검색어</th>
+                      <th className="py-2.5 pr-4 font-semibold text-right whitespace-nowrap">클릭수</th>
+                      <th className="py-2.5 pr-4 font-semibold text-right whitespace-nowrap">노출수</th>
+                      <th className="py-2.5 pr-4 font-semibold text-right whitespace-nowrap">클릭률</th>
+                      <th className="py-2.5 font-semibold text-right whitespace-nowrap">평균 순위</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {gsc.queries.length === 0 ? (
+                      <tr>
+                        <td colSpan={6} className="py-8 text-center text-slate-400 leading-relaxed">
+                          아직 집계된 구글 검색어 데이터가 없습니다. 신규 도메인은 Google Search Console
+                          반영까지 보통 1~3일 정도 소요됩니다.
+                        </td>
+                      </tr>
+                    ) : (
+                      gsc.queries.map((q, idx) => (
+                        <tr key={`${q.query}-${idx}`} className="hover:bg-slate-50/70">
+                          <td className="py-2.5 pr-3 text-slate-400 font-semibold tabular-nums">
+                            {idx + 1}
+                          </td>
+                          <td className="py-2.5 pr-4 font-medium text-slate-800">{q.query}</td>
+                          <td className="py-2.5 pr-4 text-right font-semibold text-blue-600 tabular-nums">
+                            {formatNumberKo(q.clicks)}
+                          </td>
+                          <td className="py-2.5 pr-4 text-right text-slate-600 tabular-nums">
+                            {formatNumberKo(q.impressions)}
+                          </td>
+                          <td className="py-2.5 pr-4 text-right text-slate-600 tabular-nums">
+                            {q.ctr}%
+                          </td>
+                          <td className="py-2.5 text-right text-slate-600 tabular-nums">
+                            {q.position}
+                          </td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          ) : (
+            <div className="rounded-xl border border-slate-200 bg-slate-50/80 p-4 space-y-3 text-xs text-slate-700 leading-relaxed">
+              {gsc.errorMessage ? (
+                <p className="font-semibold text-rose-700">{gsc.errorMessage}</p>
+              ) : (
+                <p className="font-semibold text-slate-800">
+                  구글 검색어 TOP 20을 불러오려면 Google Search Console 서비스 계정 연결이 필요합니다.
+                </p>
+              )}
+              <ol className="list-decimal list-inside space-y-1 text-slate-600">
+                <li>
+                  Google Cloud Console에서 Search Console API를 사용 설정한 뒤{' '}
+                  <strong>서비스 계정 JSON 키</strong>(<code className="font-mono text-[11px]">client_email</code>,{' '}
+                  <code className="font-mono text-[11px]">private_key</code> 포함)를 발급받습니다.
+                </li>
+                <li>
+                  Google Search Console의 <strong>설정 → 사용자 및 권한</strong>에 해당 서비스 계정 이메일을
+                  추가합니다.
+                </li>
+                <li>
+                  Vercel 환경변수에 <code className="font-mono text-[11px]">GSC_SERVICE_ACCOUNT_JSON</code> 값을
+                  등록하고 재배포하면 이 표가 자동으로 활성화됩니다.
+                </li>
+              </ol>
+            </div>
+          )}
+        </section>
+
         {/* Recent 20 Views */}
         <section className="rounded-2xl border border-slate-200/80 bg-white p-5 sm:p-6 shadow-sm space-y-4">
           <h2 className="text-sm sm:text-base font-bold text-slate-900">최근 조회 20건</h2>
@@ -487,10 +649,17 @@ export function AdminDashboardClient({
                       <td className="py-2.5 pr-4 text-slate-500 whitespace-nowrap tabular-nums">
                         {row.timeLabel}
                       </td>
-                      <td className="py-2.5 pr-4 font-medium text-slate-800 max-w-md truncate">
-                        <Link href={row.path} target="_blank" className="hover:text-blue-600">
-                          {row.pageTitle}
-                        </Link>
+                      <td className="py-2.5 pr-4 font-medium text-slate-800 max-w-md">
+                        <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+                          <Link href={row.path} target="_blank" className="truncate hover:text-blue-600">
+                            {row.pageTitle}
+                          </Link>
+                          {row.searchKeyword && (
+                            <span className="shrink-0 rounded-full bg-blue-50 border border-blue-200 px-2 py-0.5 text-[10px] font-semibold text-blue-700">
+                              {row.keywordSource === 'site-search' ? '검색' : '키워드'}: {row.searchKeyword}
+                            </span>
+                          )}
+                        </div>
                       </td>
                       <td className="py-2.5 pr-4 text-slate-600 whitespace-nowrap">
                         {row.referrer}

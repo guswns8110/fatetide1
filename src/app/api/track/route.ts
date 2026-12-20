@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import {
+  extractSearchKeyword,
   isBotUserAgent,
   mapCountryToKorean,
   normalizeReferrer,
@@ -18,6 +19,7 @@ export async function POST(request: NextRequest) {
 
   let body: {
     path?: string;
+    search?: string;
     title?: string;
     referrer?: string;
     visitorId?: string;
@@ -39,7 +41,14 @@ export async function POST(request: NextRequest) {
 
   const { browser, os, device } = parseUserAgent(ua);
   const country = mapCountryToKorean(request.headers.get('x-vercel-ip-country'));
-  const referrer = normalizeReferrer(typeof body.referrer === 'string' ? body.referrer : '');
+  const rawReferrer = typeof body.referrer === 'string' ? body.referrer : '';
+  const rawSearch = typeof body.search === 'string' ? body.search.slice(0, 500) : '';
+  const referrer = normalizeReferrer(rawReferrer);
+  const { keyword: searchKeyword, source: keywordSource } = extractSearchKeyword(
+    pagePath,
+    rawSearch,
+    rawReferrer
+  );
 
   try {
     await recordAnalyticsEvent({
@@ -64,6 +73,8 @@ export async function POST(request: NextRequest) {
           : 'sess-anon',
       isNewVisitor: Boolean(body.isNewVisitor),
       isEntry: Boolean(body.isEntry),
+      searchKeyword,
+      keywordSource,
     });
   } catch {
     // Analytics failure should never block client UX
