@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { Activity, CalendarClock, Gamepad2, Gift, Rss, ShieldCheck, Tag, Tv2, Zap } from 'lucide-react';
 import { HeaderSearch } from '@/components/HeaderSearch';
+import { PageTracker } from '@/components/PageTracker';
 import { getSiteUrl } from '@/lib/slug';
 import './globals.css';
 
@@ -76,6 +77,7 @@ export default function RootLayout({
   return (
     <html lang="en" className="dark">
       <body className="min-h-screen flex flex-col">
+        <PageTracker />
         <header className="sticky top-0 z-40 border-b border-slate-800/80 bg-obsidian-950/85 backdrop-blur-md">
           <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6">
             <Link href="/" className="flex items-center gap-2.5 shrink-0 group">
@@ -110,13 +112,6 @@ export default function RootLayout({
 
             <div className="flex items-center gap-2.5">
               <HeaderSearch />
-              <Link
-                href="/admin"
-                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700/80 bg-obsidian-900 px-3 py-1.5 text-xs font-semibold text-slate-200 hover:border-pulse-cyan/60 hover:text-pulse-cyan transition-colors shrink-0"
-              >
-                <span className="h-2 w-2 rounded-full bg-pulse-emerald animate-pulse" />
-                Auto-Publish
-              </Link>
             </div>
           </div>
 

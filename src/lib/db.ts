@@ -169,6 +169,24 @@ function initSchema(db: DatabaseSync): void {
 
     CREATE INDEX IF NOT EXISTS idx_codes_slug_status ON redeem_codes(game_slug, status);
     CREATE INDEX IF NOT EXISTS idx_codes_status_verified ON redeem_codes(status, verified_at DESC);
+
+    CREATE TABLE IF NOT EXISTS analytics_events (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      ts INTEGER NOT NULL,
+      path TEXT NOT NULL,
+      page_title TEXT NOT NULL,
+      referrer TEXT NOT NULL,
+      country TEXT NOT NULL,
+      browser TEXT NOT NULL,
+      os TEXT NOT NULL,
+      device TEXT NOT NULL,
+      visitor_id TEXT NOT NULL,
+      session_id TEXT NOT NULL,
+      is_new_visitor INTEGER NOT NULL DEFAULT 0,
+      is_entry INTEGER NOT NULL DEFAULT 0
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_analytics_ts ON analytics_events(ts DESC);
   `);
 
   // Safe non-destructive migration for existing SQLite databases

@@ -1,0 +1,57 @@
+'use client';
+
+import { useEffect, useRef } from 'react';
+import { usePathname } from 'next/navigation';
+
+function getOrCreateId(storage: Storage, key: string): { id: string; isNew: boolean } {
+  try {
+    const existing = storage.getItem(key);
+    if (existing) return { id: existing, isNew: false };
+    const created =
+      typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+        ? crypto.randomUUID()
+        : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+    storage.setItem(key, created);
+    return { id: created, isNew: true };
+  } catch {
+    return { id: 'anon', isNew: false };
+  }
+}
+
+export function PageTracker() {
+  const pathname = usePathname();
+  const lastTrackedRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (!pathname) return;
+    if (pathname.startsWith('/admin') || pathname.startsWith('/api')) return;
+    if (lastTrackedRef.current === pathname) return;
+    lastTrackedRef.current = pathname;
+
+    const visitor = getOrCreateId(window.localStorage, 'ft_vid');
+    const session = getOrCreateId(window.sessionStorage, 'ft_sid');
+
+    const payload = JSON.stringify({
+      path: pathname,
+      title: document.title.replace(/\s*\|\s*FateTide\s*$/i, '').trim() || pathname,
+      referrer: document.referrer || '',
+      visitorId: visitor.id,
+      sessionId: session.id,
+      isNewVisitor: visitor.isNew,
+      isEntry: session.isNew,
+    });
+
+    try {
+      void fetch('/api/track', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: payload,
+        keepalive: true,
+      });
+    } catch {
+      // Never disturb browsing experience on analytics error
+    }
+  }, [pathname]);
+
+  return null;
+}
