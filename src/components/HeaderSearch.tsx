@@ -16,7 +16,7 @@ export function HeaderSearch() {
   }
 
   return (
-    <form onSubmit={onSubmit} className="relative hidden xl:block w-36 2xl:w-48 shrink-0" role="search">
+    <form onSubmit={onSubmit} className="relative hidden xl:block w-32 2xl:w-44 shrink-0" role="search">
       <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
       <input
         type="search"

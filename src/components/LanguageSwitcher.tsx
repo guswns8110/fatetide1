@@ -178,12 +178,19 @@ export function LanguageSwitcher() {
         aria-expanded={open}
         aria-haspopup="listbox"
         aria-label="Translate page"
-        className="inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 rounded-lg border border-slate-800 bg-obsidian-900/90 px-2.5 py-1.5 text-xs font-semibold text-slate-200 hover:border-pulse-emerald/60 hover:text-pulse-emerald transition-colors"
+        className="inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 rounded-full border border-pulse-cyan/70 bg-gradient-to-r from-pulse-emerald/25 to-pulse-cyan/25 px-3.5 py-1.5 text-xs font-bold text-white shadow-[0_0_16px_rgba(6,182,212,0.28)] hover:border-pulse-emerald hover:from-pulse-emerald/35 hover:to-pulse-cyan/35 transition-all"
       >
-        <Globe className="h-3.5 w-3.5 text-pulse-cyan shrink-0" />
-        <span>{active.shortLabel}</span>
+        <Globe className="h-3.5 w-3.5 text-pulse-emerald shrink-0" />
+        {active.code === 'en' ? (
+          <>
+            <span className="hidden sm:inline">Translate · EN</span>
+            <span className="sm:hidden">EN</span>
+          </>
+        ) : (
+          <span>{active.nativeLabel}</span>
+        )}
         <ChevronDown
-          className={`h-3 w-3 text-slate-400 transition-transform shrink-0 ${open ? 'rotate-180' : ''}`}
+          className={`h-3.5 w-3.5 text-pulse-cyan transition-transform shrink-0 ${open ? 'rotate-180' : ''}`}
         />
       </button>
 

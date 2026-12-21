@@ -99,7 +99,7 @@ const NAV_ITEMS = [
   { href: '/calendar', label: 'Drop Calendar', icon: CalendarClock },
   { href: '/deals', label: 'PC Deals', icon: Tag },
   { href: '/games', label: 'Games', icon: Gamepad2 },
-  { href: '/shows', label: 'Shows', icon: Tv2 },
+  { href: '/shows', label: 'TV Shows', icon: Tv2 },
   { href: '/methodology', label: 'Methodology', icon: ShieldCheck },
 ];
 
@@ -173,13 +173,13 @@ export default function RootLayout({
           <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6">
             <div className="grid gap-8 md:grid-cols-3">
               <div>
-                <div className="flex items-center gap-2 text-white font-bold">
+                <div className="flex items-center gap-2 text-white font-bold notranslate">
                   <Activity className="h-4 w-4 text-pulse-emerald" />
                   <span>FateTide</span>
                 </div>
                 <p className="mt-2 text-xs leading-relaxed text-slate-400">
                   Independent, fact-verified English entertainment, gaming guides, OTT release
-                  countdown, and PC deals tracker at fatetide.fun.
+                  countdown, and PC deals tracker at <span className="notranslate">fatetide.fun</span>.
                 </p>
               </div>
               <div>
@@ -234,7 +234,7 @@ export default function RootLayout({
               </div>
             </div>
             <div className="mt-8 flex flex-col sm:flex-row items-center justify-between gap-2 border-t border-slate-800/70 pt-6 text-xs text-slate-500">
-              <span>© {new Date().getUTCFullYear()} FateTide (fatetide.fun). Original guides and verified briefs link directly to official sources.</span>
+              <span>© {new Date().getUTCFullYear()} <span className="notranslate">FateTide (fatetide.fun)</span>. Original guides and verified briefs link directly to official sources.</span>
               <div className="flex items-center gap-4">
                 <Link href="/feed.xml" className="inline-flex items-center gap-1 hover:text-pulse-emerald">
                   <Rss className="h-3.5 w-3.5" />
