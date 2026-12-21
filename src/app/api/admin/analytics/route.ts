@@ -22,7 +22,7 @@ export async function GET(request: NextRequest) {
   const stats = getDashboardStats();
   const sitemapEntries = getSitemapEntries();
   const sitemapTotal =
-    8 +
+    9 +
     sitemapEntries.articles.length +
     sitemapEntries.games.length +
     sitemapEntries.shows.length +

@@ -238,6 +238,7 @@ export default function RootLayout({
                   <Rss className="h-3.5 w-3.5" />
                   RSS Feed
                 </Link>
+                <Link href="/privacy" className="hover:text-slate-300">Privacy Policy</Link>
                 <Link href="/news-sitemap.xml" className="hover:text-slate-300">News Sitemap</Link>
                 <Link href="/sitemap.xml" className="hover:text-slate-300">Sitemap</Link>
               </div>

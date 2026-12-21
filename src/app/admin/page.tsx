@@ -32,7 +32,7 @@ export default async function AdminPage({ searchParams }: AdminPageProps) {
   const stats = getDashboardStats();
   const sitemapEntries = getSitemapEntries();
   const sitemapPages =
-    8 +
+    9 +
     sitemapEntries.articles.length +
     sitemapEntries.games.length +
     sitemapEntries.shows.length +

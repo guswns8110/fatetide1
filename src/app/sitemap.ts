@@ -18,6 +18,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     { url: `${siteUrl}/games`, lastModified: now, changeFrequency: 'daily', priority: 0.8 },
     { url: `${siteUrl}/shows`, lastModified: now, changeFrequency: 'daily', priority: 0.8 },
     { url: `${siteUrl}/methodology`, lastModified: now, changeFrequency: 'monthly', priority: 0.5 },
+    { url: `${siteUrl}/privacy`, lastModified: now, changeFrequency: 'monthly', priority: 0.3 },
   ];
 
   const articleRoutes: MetadataRoute.Sitemap = articles.map((a) => ({

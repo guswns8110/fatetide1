@@ -39,6 +39,14 @@ export async function POST(request: NextRequest) {
     return new NextResponse(null, { status: 204 });
   }
 
+  const pageTitle =
+    typeof body.title === 'string' && body.title.trim()
+      ? body.title.trim().slice(0, 120)
+      : pagePath;
+  if (/^404\b|this page could not be found/i.test(pageTitle)) {
+    return new NextResponse(null, { status: 204 });
+  }
+
   const { browser, os, device } = parseUserAgent(ua);
   const country = mapCountryToKorean(request.headers.get('x-vercel-ip-country'));
   const rawReferrer = typeof body.referrer === 'string' ? body.referrer : '';
@@ -54,10 +62,7 @@ export async function POST(request: NextRequest) {
     await recordAnalyticsEvent({
       ts: Date.now(),
       path: pagePath,
-      pageTitle:
-        typeof body.title === 'string' && body.title.trim()
-          ? body.title.trim().slice(0, 120)
-          : pagePath,
+      pageTitle,
       referrer,
       country,
       browser,

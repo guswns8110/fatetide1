@@ -27,6 +27,10 @@ function PageTrackerInner() {
   useEffect(() => {
     if (!pathname) return;
     if (pathname.startsWith('/admin') || pathname.startsWith('/api')) return;
+    if (document.querySelector('[data-not-found="true"]')) return;
+
+    const cleanTitle = document.title.replace(/\s*\|\s*FateTide\s*$/i, '').trim() || pathname;
+    if (/^404\b|this page could not be found/i.test(cleanTitle)) return;
 
     const trackKey = searchStr ? `${pathname}?${searchStr}` : pathname;
     if (lastTrackedRef.current === trackKey) return;
@@ -38,7 +42,7 @@ function PageTrackerInner() {
     const payload = JSON.stringify({
       path: pathname,
       search: searchStr ? `?${searchStr}` : '',
-      title: document.title.replace(/\s*\|\s*FateTide\s*$/i, '').trim() || pathname,
+      title: cleanTitle,
       referrer: document.referrer || '',
       visitorId: visitor.id,
       sessionId: session.id,

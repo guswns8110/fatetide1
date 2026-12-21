@@ -537,6 +537,10 @@ export function normalizeRange(raw: string | null | undefined): AnalyticsRange {
   return '24h';
 }
 
+function isNotFoundEvent(e: AnalyticsEvent): boolean {
+  return /^404\b|this page could not be found/i.test(e.pageTitle || '');
+}
+
 export async function getAnalyticsSummary(range: AnalyticsRange): Promise<AnalyticsSummary> {
   const now = Date.now();
   const duration = RANGE_MS[range];
@@ -544,7 +548,8 @@ export async function getAnalyticsSummary(range: AnalyticsRange): Promise<Analyt
   const previousStart = currentStart - duration;
   const activeCutoff = now - 30 * 60 * 1000;
 
-  const allEvents = await loadEventsSince(Math.min(previousStart, activeCutoff));
+  const rawEvents = await loadEventsSince(Math.min(previousStart, activeCutoff));
+  const allEvents = rawEvents.filter((e) => !isNotFoundEvent(e));
   const currentEvents = allEvents.filter((e) => e.ts >= currentStart);
   const previousEvents = allEvents.filter((e) => e.ts >= previousStart && e.ts < currentStart);
 
