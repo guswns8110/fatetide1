@@ -26,3 +26,27 @@
     @apply transition-all duration-200 hover:border-pulse-emerald/50 hover:bg-obsidian-850/90 hover:-translate-y-0.5;
   }
 }
+
+/* Hide default Google Translate banner, tooltip, and highlight artifacts */
+iframe.goog-te-banner-frame,
+.goog-te-banner-frame,
+.VIpgJd-ZVi9od-ORHb-OEVmcd,
+.VIpgJd-ZVi9od-aZ2wEe-wOHMyf,
+#goog-gt-tt,
+.goog-te-balloon-frame,
+.goog-te-gadget-icon,
+.goog-tooltip,
+.goog-tooltip:hover {
+  display: none !important;
+  visibility: hidden !important;
+}
+
+.goog-text-highlight {
+  background-color: transparent !important;
+  box-shadow: none !important;
+}
+
+html,
+body {
+  top: 0 !important;
+}

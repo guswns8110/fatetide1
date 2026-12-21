@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { Activity, CalendarClock, Gamepad2, Gift, Rss, ShieldCheck, Tag, Tv2, Zap } from 'lucide-react';
 import { HeaderSearch } from '@/components/HeaderSearch';
+import { LanguageSwitcher } from '@/components/LanguageSwitcher';
 import { PageTracker } from '@/components/PageTracker';
 import { getSiteUrl } from '@/lib/slug';
 import './globals.css';
@@ -121,7 +122,7 @@ export default function RootLayout({
               <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-pulse-emerald to-pulse-cyan text-obsidian-950 shadow-lg shadow-pulse-emerald/20">
                 <Activity className="h-5 w-5" strokeWidth={2.5} />
               </span>
-              <div className="leading-none">
+              <div className="leading-none notranslate">
                 <span className="block text-base font-bold tracking-tight text-white group-hover:text-pulse-emerald transition-colors">
                   Fate<span className="text-pulse-emerald">Tide</span>
                 </span>
@@ -147,8 +148,9 @@ export default function RootLayout({
               })}
             </nav>
 
-            <div className="flex items-center gap-2.5">
+            <div className="flex items-center gap-2 shrink-0">
               <HeaderSearch />
+              <LanguageSwitcher />
             </div>
           </div>
 
