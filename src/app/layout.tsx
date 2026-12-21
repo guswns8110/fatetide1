@@ -150,7 +150,7 @@ export default function RootLayout({
 
             <div className="flex items-center gap-2 shrink-0">
               <HeaderSearch />
-              <LanguageSwitcher />
+              <LanguageSwitcher variant="header" />
             </div>
           </div>
 
@@ -247,6 +247,7 @@ export default function RootLayout({
             </div>
           </div>
         </footer>
+        <LanguageSwitcher variant="floating" />
       </body>
     </html>
   );
