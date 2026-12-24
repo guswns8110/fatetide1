@@ -1,6 +1,6 @@
 import { getDb, isReadOnlyRuntime } from './db';
 
-export type AnalyticsRange = '1h' | '6h' | '24h' | '7d' | '30d';
+export type AnalyticsRange = '1h' | '6h' | '24h' | '7d' | '30d' | '90d';
 export type StorageMode = 'upstash-redis' | 'sqlite-local' | 'vercel-memory';
 export type KeywordSource = '' | 'site-search' | 'inbound';
 
@@ -39,11 +39,22 @@ export interface KpiMetric {
   deltaPct: number | null;
 }
 
+export interface AnalyticsDailyItem {
+  date: string;
+  views: number;
+  visitors: number;
+  sessions: number;
+  new_visits: number;
+  pages_per_session: number;
+  new_pct: number;
+}
+
 export interface AnalyticsSummary {
   range: AnalyticsRange;
   storageMode: StorageMode;
   activeNow: number;
   buckets: AnalyticsBucket[];
+  daily: AnalyticsDailyItem[];
   kpis: {
     views: KpiMetric;
     visitors: KpiMetric;
@@ -402,6 +413,7 @@ const RANGE_MS: Record<AnalyticsRange, number> = {
   '24h': 24 * 60 * 60 * 1000,
   '7d': 7 * 24 * 60 * 60 * 1000,
   '30d': 30 * 24 * 60 * 60 * 1000,
+  '90d': 90 * 24 * 60 * 60 * 1000,
 };
 
 const RANGE_BUCKETS: Record<AnalyticsRange, number> = {
@@ -410,6 +422,7 @@ const RANGE_BUCKETS: Record<AnalyticsRange, number> = {
   '24h': 16,
   '7d': 14,
   '30d': 15,
+  '90d': 30,
 };
 
 function calcDeltaPct(current: number, previous: number): number | null {
@@ -531,7 +544,7 @@ function formatKstShortDate(ts: number): string {
 }
 
 export function normalizeRange(raw: string | null | undefined): AnalyticsRange {
-  if (raw === '1h' || raw === '6h' || raw === '24h' || raw === '7d' || raw === '30d') {
+  if (raw === '1h' || raw === '6h' || raw === '24h' || raw === '7d' || raw === '30d' || raw === '90d') {
     return raw;
   }
   return '24h';
@@ -548,7 +561,7 @@ export async function getAnalyticsSummary(range: AnalyticsRange): Promise<Analyt
   const previousStart = currentStart - duration;
   const activeCutoff = now - 30 * 60 * 1000;
 
-  const rawEvents = await loadEventsSince(Math.min(previousStart, activeCutoff));
+  const rawEvents = await loadEventsSince(Math.min(previousStart, activeCutoff, now - 90 * 24 * 60 * 60 * 1000));
   const allEvents = rawEvents.filter((e) => !isNotFoundEvent(e));
   const currentEvents = allEvents.filter((e) => e.ts >= currentStart);
   const previousEvents = allEvents.filter((e) => e.ts >= previousStart && e.ts < currentStart);
@@ -571,7 +584,7 @@ export async function getAnalyticsSummary(range: AnalyticsRange): Promise<Analyt
     const inBucket = currentEvents.filter((e) => e.ts >= start && (i === bucketCount - 1 ? e.ts <= end : e.ts < end));
     const visitors = new Set(inBucket.map((e) => e.visitorId)).size;
     const label =
-      range === '7d' || range === '30d'
+      range === '7d' || range === '30d' || range === '90d'
         ? formatKstShortDate(start + bucketSize / 2)
         : formatKstTime(start);
     buckets.push({
@@ -610,11 +623,47 @@ export async function getAnalyticsSummary(range: AnalyticsRange): Promise<Analyt
     12
   );
 
+  const dailyMap = new Map<string, { views: number; visitors: Set<string>; sessions: Set<string>; newVisitors: Set<string> }>();
+  const dayFmt = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit', day: '2-digit' });
+  const dailyCutoff = now - 90 * 24 * 60 * 60 * 1000;
+  for (const e of allEvents) {
+    if (e.ts < dailyCutoff) continue;
+    const day = dayFmt.format(new Date(e.ts));
+    let bucket = dailyMap.get(day);
+    if (!bucket) {
+      bucket = { views: 0, visitors: new Set(), sessions: new Set(), newVisitors: new Set() };
+      dailyMap.set(day, bucket);
+    }
+    bucket.views += 1;
+    bucket.visitors.add(e.visitorId);
+    bucket.sessions.add(e.sessionId);
+    if (e.isNewVisitor) bucket.newVisitors.add(e.visitorId);
+  }
+  const daily: AnalyticsDailyItem[] = Array.from(dailyMap.entries())
+    .sort((a, b) => b[0].localeCompare(a[0]))
+    .slice(0, 90)
+    .map(([date, b]) => {
+      const views = b.views;
+      const visitors = b.visitors.size;
+      const sessions = b.sessions.size;
+      const new_visits = b.newVisitors.size;
+      return {
+        date,
+        views,
+        visitors,
+        sessions,
+        new_visits,
+        pages_per_session: sessions > 0 ? Number((views / sessions).toFixed(2)) : 0,
+        new_pct: visitors > 0 ? Math.round((new_visits / visitors) * 1000) / 10 : 0,
+      };
+    });
+
   return {
     range,
     storageMode: getAnalyticsStorageMode(),
     activeNow,
     buckets,
+    daily,
     kpis: {
       views: { value: curr.views, deltaPct: calcDeltaPct(curr.views, prev.views) },
       visitors: { value: curr.visitors, deltaPct: calcDeltaPct(curr.visitors, prev.visitors) },
