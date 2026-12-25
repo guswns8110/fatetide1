@@ -87,7 +87,7 @@ function formatUtcDate(date: Date): string {
 }
 
 function getDateWindow(range: AnalyticsRange): { startDate: string; endDate: string } {
-  const days = range === '30d' ? 28 : range === '7d' ? 7 : 3;
+  const days = range === '90d' ? 90 : range === '30d' ? 28 : 7;
   const end = new Date();
   const start = new Date(end.getTime() - (days - 1) * 24 * 60 * 60 * 1000);
   return {
@@ -373,21 +373,30 @@ export async function getGscSummary(range: AnalyticsRange): Promise<GscSummary> 
       const endpoint = `https://searchconsole.googleapis.com/webmasters/v3/sites/${encodeURIComponent(
         siteUrl
       )}/searchAnalytics/query`;
-      const res = await fetch(endpoint, {
-        method: 'POST',
-        headers: {
-          Authorization: `Bearer ${token}`,
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          startDate,
-          endDate,
-          dimensions: ['query'],
-          rowLimit: 20,
-          dataState: 'all',
+      const reqHeaders = {
+        Authorization: `Bearer ${token}`,
+        'Content-Type': 'application/json',
+      };
+      const [totRes, res] = await Promise.all([
+        fetch(endpoint, {
+          method: 'POST',
+          headers: reqHeaders,
+          body: JSON.stringify({ startDate, endDate, dataState: 'all' }),
+          cache: 'no-store',
         }),
-        cache: 'no-store',
-      });
+        fetch(endpoint, {
+          method: 'POST',
+          headers: reqHeaders,
+          body: JSON.stringify({
+            startDate,
+            endDate,
+            dimensions: ['query'],
+            rowLimit: 20,
+            dataState: 'all',
+          }),
+          cache: 'no-store',
+        }),
+      ]);
 
       if (res.status === 403 || res.status === 404) {
         lastError =
@@ -403,6 +412,10 @@ export async function getGscSummary(range: AnalyticsRange): Promise<GscSummary> 
         break;
       }
 
+      const totPayload = totRes.ok
+        ? ((await totRes.json().catch(() => ({}))) as SearchAnalyticsApiResponse)
+        : {};
+      const totRow = totPayload.rows?.[0];
       const payload = (await res.json()) as SearchAnalyticsApiResponse;
       const rows = payload.rows ?? [];
 
@@ -414,17 +427,25 @@ export async function getGscSummary(range: AnalyticsRange): Promise<GscSummary> 
         position: Math.round(Number(row.position ?? 0) * 10) / 10,
       }));
 
-      const totalClicks = queries.reduce((sum, r) => sum + r.clicks, 0);
-      const totalImpressions = queries.reduce((sum, r) => sum + r.impressions, 0);
-      const avgCtr =
-        totalImpressions > 0 ? Math.round((totalClicks / totalImpressions) * 1000) / 10 : 0;
+      const qClicks = queries.reduce((sum, r) => sum + r.clicks, 0);
+      const qImpressions = queries.reduce((sum, r) => sum + r.impressions, 0);
+      const totalClicks = totRow ? Number(totRow.clicks ?? 0) : qClicks;
+      const totalImpressions = totRow ? Number(totRow.impressions ?? 0) : qImpressions;
+      const avgCtr = totRow
+        ? Math.round(Number(totRow.ctr ?? 0) * 1000) / 10
+        : totalImpressions > 0
+          ? Math.round((totalClicks / totalImpressions) * 1000) / 10
+          : 0;
       const weightedPosSum = queries.reduce(
         (sum, r) => sum + r.position * Math.max(1, r.impressions),
         0
       );
       const weightedWeight = queries.reduce((sum, r) => sum + Math.max(1, r.impressions), 0);
-      const avgPosition =
-        queries.length > 0 ? Math.round((weightedPosSum / weightedWeight) * 10) / 10 : 0;
+      const avgPosition = totRow
+        ? Math.round(Number(totRow.position ?? 0) * 10) / 10
+        : queries.length > 0
+          ? Math.round((weightedPosSum / weightedWeight) * 10) / 10
+          : 0;
 
       const summary: GscSummary = {
         configured: true,
