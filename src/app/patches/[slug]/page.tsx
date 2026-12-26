@@ -76,9 +76,13 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
     : article.entity_title;
   const rawHero = article.hero_image_url || article.entity_cover_image_url;
   const ogUrl = buildArticleOgUrl(siteUrl, article.seo_title, badge, subtitle, rawHero);
+  const shortTitle =
+    article.seo_title.length > 52
+      ? article.seo_title.slice(0, 51).replace(/\s+\S*$/, '')
+      : article.seo_title;
 
   return {
-    title: article.seo_title,
+    title: shortTitle,
     description: article.seo_description,
     alternates: { canonical: canonicalUrl },
     openGraph: {

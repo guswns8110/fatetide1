@@ -12,7 +12,7 @@ const siteUrl = getSiteUrl();
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
   title: {
-    default: 'FateTide — Live Gaming Patch Notes, OTT Release Countdowns & PC Deals',
+    default: 'FateTide — Gaming Patch Notes, OTT Countdowns & PC Deals',
     template: '%s | FateTide',
   },
   description:
