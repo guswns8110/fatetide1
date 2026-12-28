@@ -121,8 +121,14 @@ export default function PrivacyPage() {
             <Link href="/methodology" className="text-pulse-emerald underline underline-offset-2 hover:text-emerald-300">
               Editorial Methodology
             </Link>{' '}
-            page or reach out through the official domain owner contact listed for{' '}
-            <strong className="text-white">fatetide.fun</strong>.
+            page or email us directly at{' '}
+            <a
+              href="mailto:clubarchive1@gmail.com"
+              className="text-pulse-cyan underline underline-offset-2 hover:text-cyan-300"
+            >
+              clubarchive1@gmail.com
+            </a>
+            .
           </p>
         </section>
       </article>

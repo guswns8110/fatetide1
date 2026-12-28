@@ -58,6 +58,21 @@ export default function MethodologyPage() {
           and last verification UTC timestamp in the sidebar.
         </p>
       </section>
+
+      <section className="card-surface p-6 space-y-2.5">
+        <h2 className="text-lg font-bold text-white">Contact &amp; Corrections</h2>
+        <p className="text-sm text-slate-300 leading-relaxed">
+          Spotted an outdated patch note, expired redeem code, or inaccurate release countdown?
+          Contact the FateTide editorial team at{' '}
+          <a
+            href="mailto:clubarchive1@gmail.com"
+            className="text-pulse-cyan underline underline-offset-2 hover:text-cyan-300"
+          >
+            clubarchive1@gmail.com
+          </a>
+          .
+        </p>
+      </section>
     </div>
   );
 }
