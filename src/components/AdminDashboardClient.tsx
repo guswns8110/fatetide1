@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { LogOut, RefreshCw } from 'lucide-react';
@@ -318,6 +318,14 @@ export function AdminDashboardClient({
   const [contentStats, setContentStats] = useState<AdminContentStats>(initialContentStats);
   const [articles, setArticles] = useState<AdminArticleItem[]>(initialArticles);
   const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem('ft_admin', '1');
+    } catch {
+      // Ignore storage access errors
+    }
+  }, []);
 
   async function loadRange(nextRange: AnalyticsRange) {
     setRange(nextRange);

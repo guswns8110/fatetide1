@@ -13,7 +13,9 @@ export const dynamic = 'force-dynamic';
 
 export async function POST(request: NextRequest) {
   const ua = request.headers.get('user-agent') || '';
-  if (isBotUserAgent(ua)) {
+  const secChUa = request.headers.get('sec-ch-ua') || '';
+  const acceptLang = (request.headers.get('accept-language') || '').trim();
+  if (isBotUserAgent(ua) || /headless/i.test(secChUa) || !acceptLang) {
     return new NextResponse(null, { status: 204 });
   }
 
@@ -26,6 +28,9 @@ export async function POST(request: NextRequest) {
     sessionId?: string;
     isNewVisitor?: boolean;
     isEntry?: boolean;
+    interacted?: boolean;
+    dwellMs?: number;
+    hasFocus?: boolean;
   };
 
   try {
@@ -52,6 +57,19 @@ export async function POST(request: NextRequest) {
   const rawReferrer = typeof body.referrer === 'string' ? body.referrer : '';
   const rawSearch = typeof body.search === 'string' ? body.search.slice(0, 500) : '';
   const referrer = normalizeReferrer(rawReferrer);
+  const interacted = body.interacted === true;
+  const dwellMs = Number(body.dwellMs || 0);
+  const isEntry = Boolean(body.isEntry);
+
+  // 위장 헤드리스 크롤러 차단: 실제 조작 신호가 없고 외부 유입/내부 이동 체류 기준도 못 채우면 무시
+  if (!interacted) {
+    const validExternalDwell = referrer !== '직접 방문' && dwellMs >= 2000;
+    const validInternalDwell = !isEntry && dwellMs >= 1500;
+    if (!validExternalDwell && !validInternalDwell) {
+      return new NextResponse(null, { status: 204 });
+    }
+  }
+
   const { keyword: searchKeyword, source: keywordSource } = extractSearchKeyword(
     pagePath,
     rawSearch,

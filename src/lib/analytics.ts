@@ -118,9 +118,10 @@ export function getAnalyticsStorageMode(): StorageMode {
 }
 
 const BOT_RE =
-  /(bot|crawler|spider|slurp|mediapartners|facebookexternalhit|whatsapp|discordbot|telegrambot|twitterbot|headlesschrome|lighthouse|pingdom|uptime)/i;
+  /(bot|crawl|spider|slurp|mediapartners|adsbot|google-inspectiontool|googleother|storebot|facebookexternalhit|meta-externalagent|whatsapp|discordbot|telegrambot|twitterbot|applebot|amazonbot|bingpreview|bytespider|petalbot|claudebot|gptbot|oai-searchbot|perplexitybot|semrush|ahrefs|mj12bot|dotbot|yandex|baidu|sogou|360spider|headless|chrome-lighthouse|lighthouse|playwright|puppeteer|selenium|phantomjs|pingdom|uptime|datadog|checkly|betterstack|curl|wget|python|axios|node-fetch|go-http)/i;
 
 export function isBotUserAgent(ua: string): boolean {
+  if (!ua || !ua.trim()) return true;
   return BOT_RE.test(ua);
 }
 
